@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Serper Check{% endblock %}
+
+{% block content %}
+
+<!-- Header + Run button -->
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800">Serper Price Check</h1>
+        <p class="text-sm text-gray-500 mt-1">
+            Zoekt via Google naar EAN per webshop — betrouwbare EAN-verificatie
+        </p>
+    </div>
+    <div class="flex items-center space-x-4">
+        {% if serper_run %}
+        <span class="text-xs text-gray-400">
+            Laatste scan: {{ serper_run.started_at[:16] | replace("T", " ") }}
+        </span>
+        {% endif %}
+        {% if has_key %}
+        <form method="POST" action="{{ url_for('serper_run') }}">
+            <button type="submit"
+                    class="bg-navy hover:bg-navy-dark text-white px-5 py-2.5 rounded-lg text-sm font-medium
+                           transition shadow-sm flex items-center space-x-2"
+                    onclick="this.disabled=true; this.innerHTML='<svg class=\'animate-spin w-4 h-4 mr-2\' viewBox=\'0 0 24 24\'><circle class=\'opacity-25\' cx=\'12\' cy=\'12\' r=\'10\' stroke=\'currentColor\' stroke-width=\'4\' fill=\'none\'/><path class=\'opacity-75\' fill=\'currentColor\' d=\'M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z\'/></svg> Bezig...'; this.form.submit();">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <span>Run Serper Check</span>
+            </button>
+        </form>
+        {% else %}
+        <div class="bg-orange-100 text-orange-800 px-4 py-2 rounded-lg text-sm border border-orange-200">
+            SERPER_API_KEY niet ingesteld in .env
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if serper_run %}
+<!-- Stats cards -->
+{% set found_count = [] %}
+{% set total_count = [] %}
+{% for p in products %}
+    {% for ws in webshops %}
+        {% if p.shops.get(ws, {}).status == 'found' %}
+            {% if found_count.append(1) %}{% endif %}
+        {% endif %}
+        {% if p.shops.get(ws, {}).status != 'pending' %}
+            {% if total_count.append(1) %}{% endif %}
+        {% endif %}
+    {% endfor %}
+{% endfor %}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-lg shadow p-5 border border-gray-100">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Producten</p>
+        <p class="text-2xl font-bold text-gray-800">{{ products | length }}</p>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5 border border-gray-100">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Prijzen gevonden</p>
+        <p class="text-2xl font-bold text-green-600">{{ found_count | length }}</p>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5 border border-gray-100">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Coverage</p>
+        <p class="text-2xl font-bold {% if total_count | length > 0 and (found_count | length / total_count | length * 100) >= 60 %}text-green-600{% else %}text-orange-600{% endif %}">
+            {% if total_count | length > 0 %}
+                {{ "%.0f" | format(found_count | length / total_count | length * 100) }}%
+            {% else %}
+                0%
+            {% endif %}
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Results table -->
+<div class="bg-white rounded-lg shadow border border-gray-100 overflow-hidden">
+    <div class="px-5 py-4 border-b border-gray-100">
+        <h2 class="text-lg font-semibold text-gray-800">Resultaten per Product</h2>
+    </div>
+
+    {% if products and serper_run %}
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">SKU</th>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">EAN</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">ikWillem</th>
+                    {% for ws in webshops %}
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">{{ ws }}</th>
+                    {% endfor %}
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Laagste</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Verschil</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                {% for p in products %}
+                {% set ns = namespace(lowest=none) %}
+                {% for ws in webshops %}
+                    {% set shop = p.shops.get(ws, {}) %}
+                    {% if shop.prijs is not none %}
+                        {% if ns.lowest is none or shop.prijs < ns.lowest %}
+                            {% set ns.lowest = shop.prijs %}
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+                <tr class="hover:bg-gray-50 transition
+                    {% if ns.lowest is not none and ns.lowest < p.prijs_ikwillem %}bg-red-50
+                    {% elif ns.lowest is not none and ns.lowest > p.prijs_ikwillem * 1.25 %}bg-orange-50{% endif %}">
+                    <td class="px-4 py-3 whitespace-nowrap font-mono text-gray-700">{{ p.sku }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-mono text-gray-500 text-xs">{{ p.ean }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono">&euro;{{ "%.2f" | format(p.prijs_ikwillem) }}</td>
+                    {% for ws in webshops %}
+                    {% set shop = p.shops.get(ws, {}) %}
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono
+                        {% if shop.prijs is not none and shop.prijs < p.prijs_ikwillem %}text-red-600 font-semibold
+                        {% elif shop.prijs is not none %}text-green-600{% else %}text-gray-300{% endif %}">
+                        {% if shop.prijs is not none %}
+                            {% if shop.url %}
+                            <a href="{{ shop.url }}" target="_blank" rel="noopener"
+                               class="hover:underline" title="Bekijk op {{ ws }}">
+                                &euro;{{ "%.2f" | format(shop.prijs) }}
+                            </a>
+                            {% else %}
+                                &euro;{{ "%.2f" | format(shop.prijs) }}
+                            {% endif %}
+                        {% elif shop.status == 'not_found' %}
+                            <span class="text-xs text-gray-400">niet gevonden</span>
+                        {% elif shop.status == 'parse_failed' %}
+                            <span class="text-xs text-orange-400">geen prijs</span>
+                        {% elif shop.status == 'error' %}
+                            <span class="text-xs text-red-400">fout</span>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono font-semibold
+                        {% if ns.lowest is not none and ns.lowest < p.prijs_ikwillem %}text-red-600{% else %}text-green-600{% endif %}">
+                        {% if ns.lowest is not none %}&euro;{{ "%.2f" | format(ns.lowest) }}{% else %}—{% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono
+                        {% if ns.lowest is not none and ns.lowest < p.prijs_ikwillem %}text-red-600 font-semibold{% else %}text-green-600{% endif %}">
+                        {% if ns.lowest is not none %}
+                            {% set diff_pct = ((p.prijs_ikwillem - ns.lowest) / p.prijs_ikwillem * 100) %}
+                            {{ "%.1f" | format(diff_pct) }}%
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="px-5 py-12 text-center text-gray-400">
+        <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <p>Nog geen Serper resultaten. Klik op "Run Serper Check" om te starten.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

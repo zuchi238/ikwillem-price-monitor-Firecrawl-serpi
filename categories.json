@@ -1,0 +1,9 @@
+{
+  "3d-printers": {"id": 945, "name": "3D-printers"},
+  "koelkasten": {"id": 903, "name": "Koelkasten"},
+  "vaatwassers": {"id": 900, "name": "Vaatwassers"},
+  "vriezers": {"id": 904, "name": "Vriezers"},
+  "wasdrogers": {"id": 899, "name": "Wasdrogers"},
+  "wasmachines": {"id": 898, "name": "Wasmachines"},
+  "witgoed": {"id": 914, "name": "Witgoed"}
+}

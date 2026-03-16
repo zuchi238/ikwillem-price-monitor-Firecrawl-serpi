@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Error banner -->
+{% if show_error_banner %}
+<div class="bg-red-600 text-white rounded-lg p-4 mb-6 flex items-center space-x-3 shadow">
+    <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+    </svg>
+    <span class="font-medium">{{ error_message }}</span>
+</div>
+{% endif %}
+
+<!-- Status cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Laatste run -->
+    <div class="bg-white rounded-lg shadow p-5 border border-gray-100">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Laatste Run</p>
+        <p class="text-lg font-semibold">
+            {% if last_run_at %}
+                {{ last_run_at[:16] | replace("T", " ") }}
+            {% else %}
+                Nog geen run
+            {% endif %}
+        </p>
+        {% if run_type == 'baseline' %}
+        <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full mt-1 inline-block">Baseline</span>
+        {% endif %}
+    </div>
+
+    <!-- Coverage -->
+    <div class="bg-white rounded-lg shadow p-5 border border-gray-100">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Coverage</p>
+        <p class="text-lg font-semibold
+            {% if coverage is not none and coverage < 80 %}text-red-600{% else %}text-green-600{% endif %}">
+            {% if coverage is not none %}{{ "%.0f" | format(coverage) }}%{% else %}—{% endif %}
+        </p>
+    </div>
+
+    <!-- Actie vereist -->
+    <div class="bg-white rounded-lg shadow p-5 border
+        {% if alert_counts.actie_vereist > 0 %}border-red-200 bg-red-50{% else %}border-gray-100{% endif %}">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Actie Vereist</p>
+        <p class="text-2xl font-bold
+            {% if alert_counts.actie_vereist > 0 %}text-red-600{% else %}text-gray-400{% endif %}">
+            {{ alert_counts.actie_vereist }}
+        </p>
+    </div>
+
+    <!-- Marge check -->
+    <div class="bg-white rounded-lg shadow p-5 border
+        {% if alert_counts.marge_check > 0 %}border-orange-200 bg-orange-50{% else %}border-gray-100{% endif %}">
+        <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Marge Check</p>
+        <p class="text-2xl font-bold
+            {% if alert_counts.marge_check > 0 %}text-orange-600{% else %}text-gray-400{% endif %}">
+            {{ alert_counts.marge_check }}
+        </p>
+    </div>
+</div>
+
+<!-- Alerts tabel -->
+<div class="bg-white rounded-lg shadow border border-gray-100 overflow-hidden">
+    <div class="px-5 py-4 border-b border-gray-100">
+        <h2 class="text-lg font-semibold text-gray-800">Alerts — Laatste Run</h2>
+    </div>
+
+    {% if alerts %}
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">SKU</th>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">EAN</th>
+                    <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Webshop</th>
+                    <th class="px-4 py-3 text-center font-medium text-gray-500 uppercase tracking-wider">Link</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Prijs ikWillem</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Oude prijs</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Nieuwe prijs</th>
+                    <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Verschil</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                {% for alert in alerts %}
+                <tr class="hover:bg-gray-50 transition
+                    {% if alert.alert_type == 'actie_vereist' %}bg-red-50
+                    {% elif alert.alert_type == 'marge_check' %}bg-orange-50
+                    {% elif alert.alert_type == 'info' %}bg-blue-50{% endif %}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        {% if alert.alert_type == 'actie_vereist' %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            ACTIE VEREIST
+                        </span>
+                        {% elif alert.alert_type == 'marge_check' %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                            MARGE CHECK
+                        </span>
+                        {% elif alert.alert_type == 'info' %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            INFO
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap font-mono text-gray-700">{{ alert.sku }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-mono text-gray-500 text-xs">
+                        {% if alert.products %}{{ alert.products.ean }}{% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-700">{{ alert.webshop }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-center">
+                        {% if alert.url %}
+                        <a href="{{ alert.url }}" target="_blank" rel="noopener"
+                           class="inline-flex items-center text-blue-600 hover:text-blue-800" title="Bekijk op {{ alert.webshop }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                            </svg>
+                        </a>
+                        {% else %}
+                        <span class="text-gray-300">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono">
+                        {% if alert.prijs_ikwillem %}&euro;{{ "%.2f" | format(alert.prijs_ikwillem) }}{% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-gray-400">
+                        {% if alert.oude_prijs %}&euro;{{ "%.2f" | format(alert.oude_prijs) }}{% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono
+                        {% if alert.alert_type == 'actie_vereist' %}text-red-700 font-semibold{% endif %}">
+                        {% if alert.nieuwe_prijs %}&euro;{{ "%.2f" | format(alert.nieuwe_prijs) }}{% endif %}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-mono
+                        {% if alert.alert_type == 'actie_vereist' %}text-red-600 font-semibold
+                        {% elif alert.alert_type == 'marge_check' %}text-orange-600
+                        {% else %}text-blue-600{% endif %}">
+                        {% if alert.verschil_pct %}{{ "%.1f" | format(alert.verschil_pct) }}%{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="px-5 py-12 text-center text-gray-400">
+        <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+        </svg>
+        <p>Nog geen alerts. Upload een Excel en wacht op de eerste nachtrun.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
